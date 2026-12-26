@@ -74,8 +74,14 @@ CORRECTIONS AFTER THE FIRST RUN (the rules above are unchanged)
     between neighbouring moves; the numerical mean agreed to 1e-9 and was dropped.
   - A3 was added after the first run and is descriptive: the G3 screen (a step
     over 10 m in 5 m), read per raster, with the barometer on the SAME rides.
+  - Added while the pieces were being written, all descriptive: A4 (the DEM-to-
+    barometer ascent ratio by hilliness, in thirds of the barometer's own
+    filtered ascent per km, and what the DEM adds per km); A5 (held-out FABDEM
+    against barometer by region, and the shares of rides within 10 and 15%); B3
+    (all seven edge costs at three direction counts); check C (piece 1: where F3
+    puts the energy, the grade s*, shares of held-out rides within 5 and 10%).
 
-Run:    python3 src/harness/gm27_checks.py        (about 10 s)
+Run:    python3 src/harness/gm27_checks.py        (about 30 s)
 Output: data/results/gm27_checks.csv (key, value) + the console tables.
 """
 
@@ -317,6 +323,17 @@ def check_a(train_ids: set, test_ids: set, pub: dict, tau: float, twinless: set)
                 print(f"      no near-twin: {arm:<10} n={len(solo)} "
                       f"{to_fixed(med_of([abs(x) for x in e2]), 2)} · {to_fixed(med_of(e2), 2)}")
 
+    print("\n  A5 held out, FABDEM footprint, by region (descriptive)")
+    for reg, eu in (("Brazil", False), ("Europe", True), ("all", None)):
+        rs = [r for r in sets["FABDEM"][1] if eu is None or r["group"].startswith("D6") == eu]
+        for tag, _ in INPUTS:
+            for arm in ("own", "fab30"):
+                e = [abs(x) for x in err(rs, arm, tag)]
+                w = [100 * sum(x <= k for x in e) / len(e) for k in (10, 15)]
+                put(f"A5.{reg}.{tag}.{arm}", f"{len(e)};{med_of(e)};{w[0]};{w[1]}")
+                print(f"    {reg:<7} {tag:<6} {arm:<6} n={len(e)} {to_fixed(med_of(e), 2)}  within "
+                      f"10%: {to_fixed(w[0], 1)}, 15%: {to_fixed(w[1], 1)}")
+
     print("\n  A3 the anomaly screen, published law, all joined rides (descriptive)")
     for arm in ("igc5", "fab30"):
         have = [r for r in rows if r["geo"][arm] and r["geo"]["own"]]
@@ -328,6 +345,27 @@ def check_a(train_ids: set, test_ids: set, pub: dict, tau: float, twinless: set)
             print(f"    {arm:<8} {lab} n={len(rs):>4}  DEM median {to_fixed(med_of(ea), 2)} "
                   f"p95 {to_fixed(quant(ea, 0.95), 1)}   barometer {to_fixed(med_of(eb), 2)} "
                   f"p95 {to_fixed(quant(eb, 0.95), 1)}")
+
+    print("\n  A4 ascent ratio by hilliness (thirds of the barometer's filtered ascent per km)")
+    have = [r for r in rows if r["geo"]["own"] and r["geo"]["fab30"]
+            and r["geo"]["own"]["hplus"] > 0 and r["geo"]["own"]["tau"][tau][1] > 0]
+    slope = lambda r: 1000 * r["geo"]["own"]["tau"][tau][1] / r["geo"]["own"]["x"]
+    v = sorted(map(slope, have))
+    cut = (0.0, v[len(v) // 3], v[2 * len(v) // 3], float("inf"))
+    for lab, lo, hi in zip(("flat", "middle", "hilly"), cut, cut[1:]):
+        rs = [r for r in have if lo <= slope(r) < hi]
+        out = [len(rs), med_of([slope(r) for r in rs])]
+        for arm in ("igc5", "fab30"):
+            g = [(r["geo"][arm], r["geo"]["own"]) for r in rs if r["geo"][arm]]
+            out += [len(g), med_of([a["hplus"] / o["hplus"] for a, o in g]),
+                    med_of([a["tau"][tau][1] / o["tau"][tau][1] for a, o in g])]
+            add = med_of([1000 * (a["hplus"] - o["hplus"]) / o["x"] for a, o in g])
+            put(f"A4.{lab}.{arm}.added", str(add))
+            print(f"    {lab:<7} {arm:<6} raw ascent added: {to_fixed(add, 1)} m/km")
+        put(f"A4.{lab}.ratio", ";".join(map(str, out)))
+        print(f"    {lab:<7} n={out[0]}  {to_fixed(out[1], 1)} m/km   survey (n={out[2]}) "
+              f"{to_fixed(out[3], 2)} -> {to_fixed(out[4], 2)}   FABDEM {to_fixed(out[6], 2)} "
+              f"-> {to_fixed(out[7], 2)}")
 
     grid = [i / 200 for i in range(-40, 201)]
     for name, (arms, rs) in sets.items():
@@ -430,6 +468,11 @@ def check_b(train_ids: set, test_ids: set, base: dict) -> None:
                 [base[r["ride"]] for r in ref], "held out: F3 on the ride's barometer")
 
         sm = "igc5s30" if name == "survey" else "fab30s30"
+        for m in (8, 16, 32):
+            v = [med_of([abs(x) for x in col(te, (sm, m, c))]) for c in COSTS]
+            put(f"B3.{name}.{m}", ";".join(map(str, v)))
+            print(f"    B3 held out, {sm}, n = {m}: "
+                  + ", ".join(f"{c} {to_fixed(x, 2)}" for c, x in zip(COSTS, v)))
         for m in (8, 16):
             cfg = f"{sm}_n{m}"
             e0, e1 = [num(r, cfg + "_v2") for r in te], [corrected(r, cfg, m) for r in te]
@@ -439,6 +482,28 @@ def check_b(train_ids: set, test_ids: set, base: dict) -> None:
             if m == 8:
                 paired(f"B2.{name}.8k_vs_16", te, [num(r, f"{sm}_n16_v2") for r in te], e1,
                        "  corrected n = 8 minus plain n = 16")
+
+
+# ------------------------------------------------------------------ check C
+
+def check_c(rows: list[dict], test: list[dict], pub: dict) -> None:
+    print("\nCHECK C — piece 1's descriptive numbers")
+    share = {"rolling": [], "air": [], "height": []}
+    for r in rows:
+        k = f"f3t{pub['ti']}_"
+        up, back = r[k + "climb"], pub["eps"] * r[k + "recov1"]      # recov1 is negative
+        e = r[k + "roll"] + r[k + "aero"] + up + back
+        if e > 0:
+            for n, v in (("rolling", r[k + "roll"]), ("air", r[k + "aero"]), ("height", up + back)):
+                share[n].append(100 * v / e)
+    for n, v in share.items():
+        put(f"C.share.{n}", f"{len(v)};{med_of(v)}")
+    s = [sum(rates(r)[:2]) / rates(r)[2] for r in rows]
+    put("C.s_star", f"{med_of(s)};{med_of([1 / x for x in s])}")
+    e = [abs(x) for x in pct(test, "F3", pub["eps"], pub["c"], pub["ti"])]
+    put("C.within", ";".join(str(100 * sum(x <= k for x in e) / len(e)) for k in (5, 10)))
+    for k, v in OUT[-5:]:
+        print(f"    {k:<16} " + ", ".join(to_fixed(float(x), 4) for x in v.split(";")))
 
 
 def main() -> None:
@@ -460,6 +525,7 @@ def main() -> None:
     tr, te = {r["ride"] for r in train}, {r["ride"] for r in test}
     check_a(tr, te, pub, tau, twinless)
     check_b(tr, te, {r["ride"]: x for r, x in zip(test, e)})
+    check_c(rows, test, pub)
     with open(os.path.join(RESULTS, "gm27_checks.csv"), "w", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(("key", "value"))
