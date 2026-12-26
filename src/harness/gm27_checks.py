@@ -60,7 +60,22 @@ Entry 74's default cells (3.31 / 5.05); the e41-to-e52 join must be one to one;
 F3 rebuilt from the e41 walk on the ride's own barometer must agree with the
 published chain's per-ride D% to 0.25 points at the median ride.
 
-Run:    python3 src/harness/gm27_checks.py
+CORRECTIONS AFTER THE FIRST RUN (the rules above are unchanged)
+  - beta is taken from the mass; components in the cache are joules; the ascent
+    ratio skips the one ride that records no ascent. The rebuild gate caught it.
+  - A2's loss. The first run let a ride whose predicted energy goes negative
+    enter as log(1e-6). Two pure descents (22 km, 1.0 and 1.5 km of net drop)
+    then decided the FABDEM row (loss SE 0.0127 against 0.003) and the rule took
+    L2. The registered loss is the program's, which excludes, once and for every
+    candidate, a ride some candidate can push to zero energy. That exclusion was
+    missing and is now applied. The held-out rows had been seen by then.
+  - B1's candidates are the configurations Entry 73 ran (igc30 has n = 8 only).
+  - kappa_n has a closed form, (1/pi) * sum tan(phi_i / 2) over the angles phi_i
+    between neighbouring moves; the numerical mean agreed to 1e-9 and was dropped.
+  - A3 was added after the first run and is descriptive: the G3 screen (a step
+    over 10 m in 5 m), read per raster, with the barometer on the SAME rides.
+
+Run:    python3 src/harness/gm27_checks.py        (about 10 s)
 Output: data/results/gm27_checks.csv (key, value) + the console tables.
 """
 
@@ -71,20 +86,24 @@ import math
 import os
 import sys
 
+import numpy as np
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(REPO, "src"))
 sys.path.insert(0, HERE)
 
 from bicycling_energy_model import is_finite  # noqa: E402
+from bicycling_energy_model.engines import G  # noqa: E402
 from bicycling_energy_model.jsfmt import to_fixed  # noqa: E402
 
 from e52_build import GROUPS  # noqa: E402
 from e52_split import (SEED, has_twin, load, pct, published,  # noqa: E402
                        split)
 from e73_gridpath import build_moves  # noqa: E402
-from perride_invert import RESULTS  # noqa: E402
-from skc_compare import boot_ci_strat, med_of, sign_p  # noqa: E402
+from perride_invert import KEFF, RESULTS  # noqa: E402
+from skc_compare import boot_ci_strat as _boot_ref  # noqa: E402
+from skc_compare import med_of, quant, sign_p  # noqa: E402
 
 SEED_GM = 57                       # 42..56 are taken (e52_split.py)
 E41_TAUS = (2.0, 3.0, 4.5, 6.0)    # the walk's deadband grid
@@ -103,6 +122,25 @@ OUT: list[tuple[str, str]] = []
 
 def put(key: str, val) -> None:
     OUT.append((key, val if isinstance(val, str) else repr(val)))
+
+
+def boot_ci_strat(groups: list[list[float]], seed: int, B: int = 10000) -> tuple:
+    """skc_compare.boot_ci_strat, vectorised: the same mulberry32 stream in the
+    same order, so the same interval to the last digit (gated in main)."""
+    n = sum(map(len, groups))
+    a = (np.arange(1, B * n + 1, dtype=np.uint64) * np.uint64(0x6D2B79F5)
+         + np.uint64(seed)) & np.uint64(0xFFFFFFFF)
+    m, one = np.uint64(0xFFFFFFFF), np.uint64(1)
+    t = ((a ^ (a >> np.uint64(15))) * (one | a)) & m
+    t = ((t + (((t ^ (t >> np.uint64(7))) * (np.uint64(61) | t)) & m)) & m) ^ t
+    u = (((t ^ (t >> np.uint64(14))) & m) / 4294967296.0).reshape(B, n)
+    cols, at = [], 0
+    for g in groups:
+        v = np.asarray(g)
+        cols.append(v[(u[:, at:at + len(g)] * len(g)).astype(np.int64)])
+        at += len(g)
+    st = np.sort(np.median(np.concatenate(cols, axis=1), axis=1))
+    return float(st[math.floor(0.025 * B)]), float(st[math.ceil(0.975 * B) - 1])
 
 
 def num(r: dict, k: str) -> float:
@@ -187,9 +225,10 @@ def walk_geometry(r: dict, arm: str) -> dict | None:
 
 
 def rates(r: dict) -> tuple[float, float, float]:
-    """alpha_r, alpha_a, beta in J/m from the cache's own components."""
-    return (1000 * r["f1_roll"] / r["x_m"], 1000 * r["f1_aero"] / r["x_m"],
-            1000 * r["f1_climb"] / r["hplus"])
+    """alpha_r, alpha_a, beta in J/m. beta comes from the mass, by definition:
+    one ride records no ascent at all, so climb / hplus is undefined there."""
+    return (r["f1_roll"] / r["x_m"], r["f1_aero"] / r["x_m"],
+            r["m_hat"] * G / KEFF)
 
 
 def law(rt, g: dict, tau: float, eps: float, emp: float) -> float:
@@ -247,7 +286,8 @@ def check_a(train_ids: set, test_ids: set, pub: dict, tau: float, twinless: set)
     # ascent as a land-surface number: DEM over barometer, raw and filtered
     print("\n  ascent relative to the ride's barometer (all joined rides, medians)")
     for arm in SURVEY + FABDEM:
-        rs = [r for r in rows if r["geo"][arm] and r["geo"]["own"]]
+        rs = [r for r in rows if r["geo"][arm] and r["geo"]["own"]
+              and r["geo"]["own"]["hplus"] > 0]
         raw = med_of([r["geo"][arm]["hplus"] / r["geo"]["own"]["hplus"] for r in rs])
         fil = med_of([r["geo"][arm]["tau"][tau][1] / r["geo"]["own"]["tau"][tau][1]
                       for r in rs if r["geo"]["own"]["tau"][tau][1] > 0])
@@ -277,9 +317,24 @@ def check_a(train_ids: set, test_ids: set, pub: dict, tau: float, twinless: set)
                 print(f"      no near-twin: {arm:<10} n={len(solo)} "
                       f"{to_fixed(med_of([abs(x) for x in e2]), 2)} · {to_fixed(med_of(e2), 2)}")
 
+    print("\n  A3 the anomaly screen, published law, all joined rides (descriptive)")
+    for arm in ("igc5", "fab30"):
+        have = [r for r in rows if r["geo"][arm] and r["geo"]["own"]]
+        for lab, rs in (("pass", [r for r in have if num(r["walk"], f"{arm}_n_anom") == 0]),
+                        ("fail", [r for r in have if num(r["walk"], f"{arm}_n_anom") > 0])):
+            ea, eb = ([abs(x) for x in err(rs, a, "ride")] for a in (arm, "own"))
+            put(f"A3.{arm}.{lab}", f"{len(rs)};{med_of(ea)};{quant(ea, 0.95)};"
+                                   f"{med_of(eb)};{quant(eb, 0.95)}")
+            print(f"    {arm:<8} {lab} n={len(rs):>4}  DEM median {to_fixed(med_of(ea), 2)} "
+                  f"p95 {to_fixed(quant(ea, 0.95), 1)}   barometer {to_fixed(med_of(eb), 2)} "
+                  f"p95 {to_fixed(quant(eb, 0.95), 1)}")
+
     grid = [i / 200 for i in range(-40, 201)]
     for name, (arms, rs) in sets.items():
         tr = [r for r in train if all(r["geo"][a] for a in arms)]
+        n_all = len(tr)
+        tr = [r for r in tr if all(law(rates(base[r["ride"]]), r["geo"][a], t, e, r["emp"]) > -100
+                                   for a in arms for t in E41_TAUS for e in (grid[0], grid[-1]))]
         naive = arms[0]
         l0 = loss(err(tr, naive, "ride"))
         l1 = min(((*loss(err(tr, a, "ride")), a) for a in arms))
@@ -291,7 +346,7 @@ def check_a(train_ids: set, test_ids: set, pub: dict, tau: float, twinless: set)
         ref = l1 if take == "L1" else l0
         if l2[0] < ref[0] - l2[1]:
             take = "L2"
-        print(f"\n  A2 {name}: training rides {len(tr)}")
+        print(f"\n  A2 {name}: training rides {len(tr)} of {n_all}")
         print(f"    L0 {naive}: loss {to_fixed(l0[0], 5)} ± {to_fixed(l0[1], 5)}")
         print(f"    L1 {l1[2]}: loss {to_fixed(l1[0], 5)} ± {to_fixed(l1[1], 5)}")
         print(f"    L2 {l2[2]}, tau {l2[3]:g}, eps {to_fixed(l2[4], 3)}: "
@@ -307,21 +362,13 @@ def check_a(train_ids: set, test_ids: set, pub: dict, tau: float, twinless: set)
 
 # ------------------------------------------------------------------ check B
 
-def kappa(n: int, steps: int = 200000) -> float:
+def kappa(n: int) -> float:
     """Mean elongation of a straight segment on a square lattice with n moves,
-    headings uniform. Between two neighbouring moves u, v the shortest lattice
-    path combines them, so the length is the gauge a|u| + b|v| with au + bv = d."""
-    dirs = sorted({(math.atan2(dr, dc), dr, dc) for dr, dc in build_moves(n)})
-    tot = 0.0
-    for i in range(steps):
-        th = -math.pi + 2 * math.pi * (i + 0.5) / steps
-        k = next((j for j, d in enumerate(dirs) if d[0] > th), 0)
-        u, v = dirs[k - 1], dirs[k]
-        det = u[2] * v[1] - u[1] * v[2]
-        a = (math.cos(th) * v[1] - math.sin(th) * v[2]) / det
-        b = (u[2] * math.sin(th) - u[1] * math.cos(th)) / det
-        tot += a * math.hypot(u[1], u[2]) + b * math.hypot(v[1], v[2])
-    return tot / steps
+    headings uniform. Between neighbouring unit moves an angle phi apart, the
+    length is (sin(phi - t) + sin t) / sin phi, whose integral is 2 tan(phi/2)."""
+    th = sorted(math.atan2(dr, dc) for dr, dc in build_moves(n))
+    gaps = [b - a for a, b in zip(th, th[1:] + [th[0] + 2 * math.pi])]
+    return sum(math.tan(g / 2) for g in gaps) / math.pi
 
 
 def check_b(train_ids: set, test_ids: set, base: dict) -> None:
@@ -348,7 +395,8 @@ def check_b(train_ids: set, test_ids: set, base: dict) -> None:
         return num(r, cfg + "_v2") - 100 * (1 - 1 / ks[n]) * flat / num(r, "emp")
 
     for name, chains in CHAINS.items():
-        keys = [(ch, n, c) for ch in chains for n in NDIRS for c in COSTS]
+        keys = [(ch, n, c) for ch in chains for n in NDIRS for c in COSTS
+                if any(is_finite(num(r, f"{ch}_n{n}_{c}")) for r in pops[name])]
         pop = [r for r in pops[name]
                if all(is_finite(num(r, f"{ch}_n{n}_{c}")) for ch, n, c in keys)]
         tr = [r for r in pop if r["ride"] in train_ids]
@@ -402,6 +450,9 @@ def main() -> None:
           f"{len(test)} held-out rides")
     e = pct(test, "F3", pub["eps"], pub["c"], pub["ti"])
     gate("paper 1, F3 held out", med_of([abs(x) for x in e]), 3.24, 0.006)
+    gs = [[abs(x) for r, x in zip(test, e) if r["group"] == g] for g in GROUPS]
+    ref, got = _boot_ref([g for g in gs if g], SEED, 400), boot_ci_strat([g for g in gs if g], SEED, 400)
+    gate("vectorised bootstrap against the program's own", max(abs(a - b) for a, b in zip(ref, got)), 0.0, 1e-9)
     ptrain, ptest = split(load(".p1pace"))
     gate("Entry 76, F3 held out under pace",
          med_of([abs(x) for x in pct(ptest, "F3", pub["eps"], pub["c"], pub["ti"])]), 7.51, 0.006)
