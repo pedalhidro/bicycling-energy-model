@@ -152,6 +152,7 @@ PRODUCER = {
     "e63_loro.E63_TAUN2p0_E63_CREDITfull.csv": "E63_TAUN=2.0 E63_CREDIT=full E63_LORO=1 python3 src/harness/e63_f5_kebuffer.py",
     "e77_stops.csv": "python3 src/harness/e77_stops.py",
     "e77_split.csv": "python3 src/harness/e77_stops.py",
+    "gm27_checks.csv": "python3 src/harness/gm27_checks.py",
 }
 
 # entry → (instrument harness scripts, result CSVs, uses private tracks,
@@ -290,6 +291,10 @@ ENTRIES = {
           "e63_loro.E63_TAUN2p0_E63_CREDITfull.csv"], True, []),
     77: (["src/harness/e77_stops.py"], ["e77_stops.csv", "e77_split.csv"],
          True, []),
+    78: (["src/harness/gm27_checks.py"], ["gm27_checks.csv"], True,
+         ["research/article/geomorphometry-2027/gm27-1-closed-form.md",
+          "research/article/geomorphometry-2027/gm27-2-planning.md",
+          "research/article/geomorphometry-2027/gm27-3-grid.md"]),
 }
 
 # entry 22 reads the per-ride CSVs the other harnesses wrote

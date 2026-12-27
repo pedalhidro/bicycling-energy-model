@@ -111,7 +111,7 @@ def piece2() -> list[str]:
             f"from {f(S['f3_test_med_abs'])} to {f(c0['p1_same_rides_med_abs'])} and {f(c1['p1_same_rides_med_abs'])}%",
             f"these 160 rides by {f(-float(G['A1.survey.ride.own'][4]), 1)}%", f"adopts $\\varepsilon = {f(G['A2.FABDEM'][8])}$",
             f"$\\tau = {float(G['A2.FABDEM'][7]):g}$ m",
-            f"closer on {G['A2.FABDEM.ride.L2_vs_L1'][4]} of {sum(map(int, G['A2.FABDEM.ride.L2_vs_L1'][4:6]))} rides ($p = {g('A2.FABDEM.ride.L2_vs_L1', 6)}$)",
+            f"closer on only {G['A2.FABDEM.ride.L2_vs_L1'][4]} of {sum(map(int, G['A2.FABDEM.ride.L2_vs_L1'][4:6]))} rides ($p = {g('A2.FABDEM.ride.L2_vs_L1', 6)}$)",
             f"on {G['A2.FABDEM.pace.L2_vs_L1'][4]} of {sum(map(int, G['A2.FABDEM.pace.L2_vs_L1'][4:6]))} with",
             f"($p = {g('A2.FABDEM.pace.L2_vs_L1', 6)}$)", f"On {G['A3.igc5.fail'][0]} rides", f"median error is {g('A3.igc5.fail', 1, 1)}%",
             f"against {g('A3.igc5.pass', 1, 1)}% on the other", f"more than {g('A3.igc5.fail', 2, 0)}%",
@@ -121,7 +121,10 @@ def piece2() -> list[str]:
             f"overshoots, to {g('A.ascent.igc5s30', 1)}", f"is {f(G['A.ascent.igc5s30'][1])} to {f(G['A.ascent.fab5'][1])} times",
             f"between {min(g('A.ascent.' + a, 2) for a in ('igc5', 'igc5s10', 'igc5s30', 'igc30', 'fab5', 'fab30'))} and "
             f"{max(g('A.ascent.' + a, 2) for a in ('igc5', 'igc5s10', 'igc5s30', 'igc30', 'fab5', 'fab30'))}",
-            f"at most {g('A1.FABDEM.ride.fab30.vs_own', 1)} percentage points", f"adds {g('A1.FABDEM.ride.fab30.vs_own', 1)} points",
+            f"every 30 m, adds {g('A1.FABDEM.ride.fab30.vs_own', 1)} percentage points",
+            f"adds {g('A1.FABDEM.ride.fab30.vs_own', 1)} points of error to the typical ride when read every 30 m (Table 3) and "
+            f"{g('A1.FABDEM.ride.fab5.vs_own', 1)} points when read every 5 m",
+            f"falls from {g('A2.FABDEM.ride.L1', 1)} to {g('A2.FABDEM.ride.L2', 1)}%",
             f"is {g('A1.FABDEM.pace.fab30.vs_own', 1)} points", f"from {g('A1.FABDEM.ride.own', 1)} to {g('A1.FABDEM.const.own', 1)}%",
             f"raises it to {g('A1.FABDEM.pace.own', 1)}%", f"from {g('A1.FABDEM.ride.own', 1, 1)} to {g('A1.FABDEM.pace.own', 1, 1)}%",
             f"With both changes it is {g(p, 1, 1)}%", f"{G['A1.FABDEM.n'][0]} with FABDEM", f"the {G['A1.survey.n'][0]} of them",

@@ -215,6 +215,7 @@ counted from its CSV rather than asserted, is [`research/data-graph.ttl`](../dat
 
 | entry | $I = (D, P)$ | $T$ | $O$ (rows) | $S$ |
 |--:|---|---|---|---|
+| 78 | Entry 71's MODE walk joined with the Entry-52 cache and Entry 76's `const`/`pace` caches (1,834); Entry 73's `e73_gridpath.csv` | published F3 under {barometer, survey, FABDEM} × {`ride`, `const`, `pace`}; the seven edge costs chosen on training rides | none of its own; aggregates in `gm27_checks.csv` (203 keys) | a plan on FABDEM every 30 m reads 7.89 [6.98, 8.75] against 7.24 on the barometer (279 held out); recalibration rule takes ε = 0.360 on FABDEM, not followed in the papers; κ_n holds on the survey and fails on FABDEM; grid picked σ30, n = 32, eF4L: 3.68 / 3.94 |
 | 77 | $(D_3..D_6, P_{f,r})$ and Entry 76's `pace` inputs, plus per-ride stop counts from the speed record | F3 + κ·R, four stop regressors, fitted in-fold after the chain's F3 | `e77_stops.csv` (2,039), `e77_split.csv` (8) | stop term NOT EARNED on the planning cache (−0.69 SE; κ = −1.515, outside [0.5, 2] and negative); control holds at P0 (−0.11 SE); the paired fold difference is real (−0.00146 ± 0.00031) and too small to earn a parameter |
 | 76 | $(D_3..D_6, P_{f,r})$, and the same rides under rider-median constants, then rider-median regime powers | the A-chain on four arm caches (planning `const`/`pace`, climb air `ss`/`vc`); F5 family under two toll bookkeepings | `e52_aggregates.{p1const,p1pace,ss,vc}.csv` (2,039 each) + their `e52_split.*`/`e52_summary.*`; `e63_split`/`e63_loro.E63_TAUN2p0_E63_CREDITfull.csv` | planning row: published F3 reads 4.56 (`const`) and 7.51 [6.41, 8.69] (`pace`) on the 305 held-out rides, against 3.24 at P0 — expectation held; climb air: ε rises as registered, F3's fold CV rises 1.53 SE (`ss`), published form stays; credit: 0.13 SE, NO VERDICT |
 | 75 | 290-ride stratified subset × raster crops at the 30 m lattices | 2-D prominence-τ (capped geodesic reconstruction) vs σ30, × {v2, eF2, F3} | `e75_prominence.csv` (290) | REFUTED: prom6 7.43/22.80 vs σ30 4.23/4.96 at (v2, n=16) — DEM noise is connected 2-D micro-structure; σ30 keeps the crown |
@@ -295,6 +296,329 @@ Entries with no $O$ are reviews, registrations, imported notes or refactors — 
 what the other rows *mean* without producing a per-ride table of their own.
 
 ---
+
+---
+
+## 2026-12-26 — Entry 78: the planner on a map, and a grid chosen on other rides — the rider costs more than the raster
+
+**Lineage** — $I$: no new walk. Entry 71's MODE walk
+(`e41_dem_route.E41_POPp1_E41_D61.csv`) joined one to one with the Entry-52 cache
+and Entry 76's `const` and `pace` caches (1,834 rides; survey footprint
+875 training / 160 held out, FABDEM footprint 1,551 / 279), and Entry 73's
+`e73_gridpath.csv` (survey 873 / 161, FABDEM 1,568 / 276) · $T$: F3 at the published
+constants, with the elevation source and the rider's inputs swapped
+independently; the seven edge costs of Entries 73–74 over every chain and
+direction count · $O$: none of its own, the per-ride tables are the ones above ·
+$S$: `gm27_checks.csv` (203 keys, aggregates only).
+
+Two gaps showed up while three two-page papers for Geomorphometry 2027 were being
+written (`research/article/geomorphometry-2027/`). Entry 71 swapped the barometer
+for a map but kept the ride's own constants; Entry 76 took the constants away but
+kept the barometer; a planner has neither. And paper 3's default grid was chosen by
+a contest scored on the same rides it is reported on. Check A crosses the first
+two. Check B chooses the grid on training rides and scores it on held-out ones.
+
+The checks and their rules were registered in the harness docstring in commit
+`9c92de6`. That registration knew every published result of Entries 71–76 and
+works on CSVs that already existed, so it fixes the rules and the arms, not
+ignorance of the data. It was committed before the first run and pushed after it.
+
+### The registration, verbatim from `gm27_checks.py` at `9c92de6`
+
+```
+CHECK A — THE PLANNER ON A MAP (piece 2)
+  Entry 71 swaps the barometer for a DEM but keeps the ride's own constants.
+  Entry 76 takes the ride's own constants away but keeps its barometer. A
+  planner has neither. The check crosses the two:
+      elevation   {barometer, survey 5 m, survey 5 m smoothed at 30 m, survey
+                  sampled at 30 m, FABDEM sampled at 5 m, FABDEM at 30 m}
+    x inputs      {ride: constants inverted from the ride (P0);
+                   const: rider medians for m, Crr, CdA;
+                   pace: rider medians for the regime powers as well}
+  with paper 1's published law (F3, its eps and tau) unchanged in every cell.
+  A1  HEADLINE   held-out rides under `pace` with DEM elevation. A measurement:
+                 no decision rule, printed whatever it is.
+  A2  RECALIBRATION, `ride` inputs, training rides, per raster (survey, FABDEM):
+        L0  the raster sampled at 5 m, nothing changed
+        L1  the best sampling / smoothing arm, tau and eps as published
+        L2  the best arm x tau in {2, 3, 4.5, 6} with eps refitted
+      RULE  take L1 over L0, or L2 over L1, only if the training loss falls by
+            more than one standard error of the better level's loss.
+  EXPECTATION, for the record: under `ride` the DEM adds up to 1.5 points; under
+  `pace` it adds less than half a point on the survey, because the unknown
+  effort (about 7.5% by itself) dominates.
+
+CHECK B — THE GRID CONFIGURATION, CHOSEN AND SCORED ON DIFFERENT RIDES (piece 3)
+  Paper 3's default (grade-local refund, map smoothed at 30 m, 16 directions)
+  was chosen by a contest scored on the rides it is reported on. Here the
+  choice is made on training rides and scored once on held-out rides.
+  B1  candidates, per raster: every chain x directions {4..128} x the seven
+      edge costs of Entries 73-74 (v2, ef1, ef2, ef4L, exSP, exGI, exVD).
+      RULE  lowest training loss; among candidates within one standard error of
+            it, the fewest directions; ties by loss.
+  B2  THE METRICATION CONSTANT. On a square lattice with n move directions the
+      mean elongation of a straight line over uniformly spread headings is a
+      number, kappa_n (4/pi for n = 4; 8(sqrt 2 - 1)/pi = 1.0548 for n = 8).
+      PREDICTION  the matched paths' median elongation equals kappa_n within
+                  0.005 for n = 4, 8, 16.
+      The corrected cost divides the distance charge, and only that, by kappa_n.
+      The refund keeps the lattice grade, and eps0 = 0.13 > 1 - 1/kappa_8 keeps
+      every edge non-negative, so the correction is exact on stored columns:
+          E_corr = E_v2 - (1 - 1/kappa_n) * (alpha_r x + alpha_a x_flat).
+      RULE  the correction is worth printing as a recommendation only if, at the
+            B1 smoothing and n = 8, the paired held-out change in |D%| is
+            negative with a 95% interval that excludes zero on BOTH rasters.
+
+DRIFT GATES (the run stops if one fails): paper 1's held-out F3 (3.24), Entry
+76's `pace` row (7.51), Entry 71's Table-1 cells (3.8 / 4.1 / 4.0 / 4.5 / 5.1),
+Entry 74's default cells (3.31 / 5.05); the e41-to-e52 join must be one to one;
+F3 rebuilt from the e41 walk on the ride's own barometer must agree with the
+published chain's per-ride D% to 0.25 points at the median ride.
+```
+
+### Checks that it is the same chain
+
+14 drift gates, all GATE-OK: paper 1's held-out F3 (3.24), Entry 76's `pace` row (7.51),
+six Table-1 cells of Entry 71, four σ30 cells of Entry 74, the join (0 rides without
+a partner, 0 ambiguous), F3 rebuilt from the walk's barometer (median gap 0.000 pp),
+and the vectorised bootstrap against the program's own (identical).
+
+### Check A, headline (A1) — the map adds little, the rider's day adds a lot
+
+A measurement, with no decision rule. Held-out med |Δ%| [95% CI] · median Δ%, F3 at
+ε = 0.2939 and τ = 6 m in every cell. FABDEM footprint, 279 rides:
+
+| heights | `ride` | `const` | `pace` |
+|---|--:|--:|--:|
+| barometer | 3.19 [2.66, 3.43] · +0.07 | 4.50 [3.92, 5.03] · +0.99 | 7.24 [6.09, 8.07] · +1.13 |
+| FABDEM, every 5 m | 3.74 [3.37, 4.10] · +1.90 | 4.87 [4.45, 5.72] · +2.77 | 7.84 [7.14, 9.00] · +1.81 |
+| FABDEM, every 30 m | 3.65 [3.13, 3.96] · +1.06 | 4.92 [4.14, 5.51] · +2.03 | 7.89 [6.98, 8.75] · +1.16 |
+
+| minus the barometer, per ride (pp) | `ride` | `const` | `pace` |
+|---|--:|--:|--:|
+| FABDEM, every 5 m | +0.36 [+0.15, +0.77], 116 of 278 | +0.13 [−0.03, +0.39], 125 of 278 | +0.17 [−0.07, +0.34], 132 of 278 |
+| FABDEM, every 30 m | +0.24 [+0.10, +0.50], 112 of 278 | +0.05 [−0.08, +0.25], 128 of 278 | +0.10 [−0.04, +0.35], 130 of 278 |
+
+The second table is the median per-ride change in |Δ%| and the rides on which the
+map is closer. **A plan made on FABDEM read every 30 m, with the rider's usual
+constants and power, has a median error of 7.89 [6.98, 8.75]**, against
+7.24 on the barometer. 62.7% of rides fall within 10% and 79.9% within 15%
+(barometer 63.4 and 84.2).
+
+Survey footprint, the 160 held-out rides every source covers:
+
+| heights | `ride` | `const` | `pace` |
+|---|--:|--:|--:|
+| barometer | 3.60 [3.11, 4.14] · −1.53 | 5.44 [4.35, 6.51] · +0.55 | 8.07 [7.41, 9.92] · +0.65 |
+| survey, every 5 m | 3.42 [2.73, 3.78] · −0.83 | 5.25 [4.54, 6.23] · +1.36 | 8.05 [6.66, 9.39] · +0.99 |
+| survey, σ = 10 m | 2.96 [2.65, 3.65] · −1.19 | 5.34 [4.61, 6.17] · +1.33 | 7.97 [6.77, 9.36] · +0.88 |
+| survey, σ = 30 m | 3.10 [2.55, 3.61] · −1.56 | 5.43 [4.66, 6.43] · +0.69 | 7.91 [7.16, 9.11] · −0.43 |
+| survey, every 30 m | 3.01 [2.60, 3.65] · −1.15 | 5.37 [4.60, 6.15] · +1.33 | 7.92 [6.77, 9.34] · +0.83 |
+| FABDEM, every 5 m | 3.53 [2.89, 4.10] · −0.32 | 5.76 [4.80, 6.88] · +2.24 | 9.03 [7.89, 9.82] · +1.42 |
+| FABDEM, every 30 m | 3.82 [2.89, 4.24] · −0.99 | 5.55 [4.76, 6.77] · +1.44 | 8.85 [7.86, 9.92] · +0.93 |
+
+| minus the barometer, per ride (pp) | `ride` | `const` | `pace` |
+|---|--:|--:|--:|
+| survey, every 5 m | −0.24 [−0.55, −0.11], 99 of 160 | −0.10 [−0.38, +0.15], 84 of 160 | −0.13 [−0.41, +0.07], 87 of 160 |
+| survey, σ = 10 m | −0.25 [−0.52, −0.07], 101 of 160 | −0.03 [−0.31, +0.15], 83 of 160 | −0.20 [−0.42, +0.01], 90 of 160 |
+| survey, σ = 30 m | −0.10 [−0.20, +0.01], 90 of 160 | 0.00 [−0.12, +0.09], 80 of 160 | −0.12 [−0.28, −0.02], 95 of 160 |
+| survey, every 30 m | −0.26 [−0.51, −0.09], 99 of 160 | −0.02 [−0.26, +0.17], 82 of 160 | −0.16 [−0.43, +0.01], 91 of 160 |
+| FABDEM, every 5 m | −0.06 [−0.23, +0.20], 85 of 160 | −0.04 [−0.32, +0.22], 81 of 160 | +0.04 [−0.13, +0.29], 78 of 160 |
+| FABDEM, every 30 m | +0.11 [−0.07, +0.34], 74 of 160 | −0.11 [−0.25, +0.10], 85 of 160 | +0.15 [−0.03, +0.42], 71 of 160 |
+
+**The expectation on record.** *Under `pace` the survey adds less than half a
+point*: held, and the change is in fact negative on every survey arm. *Under `ride`
+the DEM adds up to 1.5 points*: not exceeded, but the guess was loose. The largest
+paired change is 0.36 pp (FABDEM every 5 m).
+
+**Rides with no near-twin in training** (FABDEM footprint, n = 45), under `pace`:
+barometer 6.63 (+3.98), FABDEM every 30 m 7.74 (+5.25), every 5 m 8.53 (+5.42).
+
+### Check A, recalibration (A2) — the rule takes a refit on FABDEM, and the papers do not follow it
+
+Training loss, mean |log(Ê/E)| ± SE:
+
+| raster | L0, every 5 m, as published | L1, best reading | L2, best reading with τ and ε refitted | rule takes |
+|---|--:|--:|--:|:--:|
+| survey | 0.04733 ± 0.00252 | igc30: 0.04435 ± 0.00212 | igc5s30, τ = 4.5 m, ε = 0.285: 0.04377 ± 0.00213 | **L1** |
+| FABDEM | 0.05267 ± 0.00212 | fab30: 0.04958 ± 0.00207 | fab30, τ = 6 m, ε = 0.360: 0.04692 ± 0.00199 | **L2** |
+
+Held out, L2 against L1:
+
+| raster, inputs | L1 | L2 | L2 − L1, per ride (pp) | L2 closer |
+|---|--:|--:|--:|--:|
+| survey, `ride` | 3.01 [2.60, 3.65] | 3.05 [2.56, 3.62] | −0.04 [−0.11, 0.00] | 90 of 160 (p = 0.1328) |
+| survey, `pace` | 7.92 [6.77, 9.34] | 7.89 [6.64, 9.24] | 0.00 [−0.05, +0.05] | 82 of 160 (p = 0.8126) |
+| FABDEM, `ride` | 3.65 [3.13, 3.96] | 2.98 [2.68, 3.48] | −0.36 [−0.58, +0.20] | 148 of 277 (p = 0.2794) |
+| FABDEM, `pace` | 7.89 [6.98, 8.75] | 7.76 [6.31, 8.98] | −0.29 [−0.66, +0.34] | 145 of 277 (p = 0.4710) |
+
+**Survey: L1.** Read it every 30 m and change nothing else. **FABDEM: L2.** The
+registered rule adopts ε = 0.360 at τ = 6 m, and that is the verdict on record.
+
+**Piece 2 keeps ε = 0.294 on FABDEM all the same. That is a departure from the
+rule, decided after the held-out rows had been seen.** Two things are behind it.
+The held-out half does not settle the step: the median error falls, 3.65 to 2.98,
+and the bias with it, but the paired change is −0.36 [−0.58, +0.20] with the
+refit closer on 148 of 277 rides. And the value was unstable under a correction
+to the loss:
+
+| A2 on FABDEM | training rides | L2's ε | L2 − L1 held out, `ride` (pp) | L2 closer |
+|---|--:|--:|--:|--:|
+| first run, uncorrected loss | 1,551 | 0.235 | +0.83 [+0.57, +1.07] | 101 of 277 |
+| run of record | 1,544 | 0.360 | −0.36 [−0.58, +0.20] | 148 of 277 |
+
+The first run let rides whose predicted energy can go negative enter the loss as
+log(1e-6). Two pure descents then carried the FABDEM row (loss SE 0.01272), L1 no
+longer cleared L0, and L2 was taken over L0. The program's loss excludes such rides
+once, for every candidate; applying that removes 7 training rides. The verdict (L2)
+is the same in both runs, but ε moved from below the published 0.294 to above it.
+A reader who follows the rule should use 0.360.
+
+### Check B, the constant of the lattice (B2) — holds on the survey, fails on FABDEM
+
+κ_n = (1/π) Σ tan(φ_i/2) over the angles φ_i between neighbouring moves, against the
+median elongation of the matched paths:
+
+| n | 4 | 8 | 16 | 32 | 64 | 128 |
+|---|--:|--:|--:|--:|--:|--:|
+| κ_n | 1.2732 | 1.0548 | 1.0144 | 1.0049 | 1.0021 | 1.0010 |
+| survey paths | 1.2737 | 1.0543 | 1.0101 | 1.0016 | 0.9991 | 0.9976 |
+| FABDEM paths | 1.2370 | 1.0431 | 1.0008 | 0.9938 | 0.9913 | 0.9897 |
+
+**PREDICTION (within 0.005 at n = 4, 8, 16): holds on the survey** (gaps 0.000, 0.000,
+0.004) **and fails on FABDEM** (0.036, 0.012, 0.014), where the paths come out shorter
+than κ_n says. A 30 m lattice cutting the corners of bends is the likely reason; it
+was not tested.
+
+**RULE for printing the correction (n = 8, σ30, both rasters): met.** Dividing the
+distance charge by κ_8, held out:
+
+| | survey | FABDEM |
+|---|--:|--:|
+| n = 8, plain | 7.11 [5.84, 8.11] · +7.11 | 8.42 [7.07, 10.13] · +8.28 |
+| n = 8, ÷ κ | 4.25 [3.01, 4.80] · +2.27 | 5.61 [4.88, 6.54] · +4.16 |
+| n = 16, plain | 4.33 [2.99, 5.65] · +3.32 | 5.25 [4.27, 5.97] · +3.42 |
+| n = 16, ÷ κ | 3.94 [3.20, 4.87] · +2.13 | 5.09 [4.53, 5.61] · +2.25 |
+| n = 8, ÷ κ minus plain (pp) | −3.88 [−4.08, −3.62], 136 of 161 | −3.85 [−4.02, −3.68], 227 of 276 |
+| n = 8 ÷ κ minus n = 16 plain (pp) | −1.08 [−1.22, −0.73], 108 of 161 | +0.29 [+0.13, +0.42], 103 of 276 |
+
+So eight corrected directions beat sixteen plain ones on the survey and lose to them
+on FABDEM.
+
+### Check B, the grid (B1) — σ30, 32 directions and the noise-corrected cost, on both maps
+
+133 candidates on the survey, 84 on FABDEM. The lowest training loss is at n = 128 in
+both (0.06152 ± 0.00321 and 0.06886 ± 0.00374); three candidates lie within one SE
+of it on each map, and the rule takes the fewest directions: **`igc5s30`, n = 32, eF4L
+(0.06335) and `fab30s30`, n = 32, eF4L (0.07153).** Held out:
+
+| configuration | survey (161) | FABDEM (276) |
+|---|--:|--:|
+| raw map, n = 8, v2 | 37.79 [34.82, 41.78] · +37.79 | 51.97 [48.50, 55.61] · +51.97 |
+| raw map, n = 16, v2 | 15.41 [12.06, 20.29] · +15.41 | 38.08 [35.20, 40.55] · +38.08 |
+| σ30, n = 16, eF2 | 5.34 [4.31, 6.49] · +5.31 | 5.93 [5.11, 7.30] · +5.69 |
+| σ30, n = 8, eF4L | 7.27 [6.29, 8.74] · +7.15 | 9.18 [8.18, 10.00] · +8.85 |
+| **σ30, n = 32, eF4L (selected)** | 3.68 [2.85, 4.59] · +2.74 | 3.94 [3.29, 4.95] · +2.32 |
+| σ30, n = 128, eF4L | 3.53 [2.59, 4.48] · +2.30 | 4.01 [3.53, 4.79] · +1.53 |
+| σ30, n = 32, F3 on the whole path | 3.25 [2.68, 4.13] · −1.54 | 3.10 [2.86, 3.56] · −0.56 |
+| raw map, n = 16, F3 on the whole path | 3.32 [2.79, 3.82] · +0.05 | 4.44 [3.69, 4.67] · +2.62 |
+| F3 on the ride's own barometer | 3.62 [3.19, 4.15] · −1.53 | 3.21 [2.69, 3.45] · +0.12 |
+
+Against the configuration deployed before Entry 74 (survey σ10, FABDEM raw, both
+n = 8 with v2) the selected one changes |Δ%| by −6.86 [−8.27, −5.57] pp (151 of 161) and
+−45.81 [−48.57, −43.48] (272 of 276).
+
+**This does not overturn Entry 74, and it is not the same question.** That contest
+compared five ε policies in one skeleton with no noise deduction; eF4L was not a
+candidate. It ranked by the median |Δ%|; this one ranks by the mean |log|, which
+also weighs the bad rides. On all rides of each population, med |Δ%| (median Δ%) ·
+loss:
+
+| n, σ30 | survey v2 | survey eF4L | FABDEM v2 | FABDEM eF4L |
+|--:|--:|--:|--:|--:|
+| 8 | 6.57 (+6.54) · 0.0929 | 7.58 (+7.50) · 0.0936 | 8.52 (+8.42) · 0.1188 | 9.36 (+9.26) · 0.1125 |
+| 16 | 3.31 (+2.41) · 0.0711 | 3.61 (+3.39) · 0.0657 | 5.05 (+3.34) · 0.0902 | 4.77 (+4.11) · 0.0772 |
+| 32 | 3.40 (+1.73) · 0.0696 | 3.22 (+2.56) · 0.0619 | 4.85 (+1.90) · 0.0870 | 3.99 (+2.84) · 0.0706 |
+
+At n = 16 on the survey the two criteria disagree: v2, paper 3's default, has the
+better median and eF4L the better loss. At n = 32 on both maps, and at n = 16 on
+FABDEM, eF4L wins on both. Whether paper 3's default should move is the
+maintainer's call; nothing was changed there.
+
+### Observed outside the registration
+
+None of this was registered, and it carries no rule.
+
+1. **The filter removes the terrain dependence of a DEM's ascent.** Ascent over the
+   barometer's, raw and after the 6 m deadband, medians over all joined rides:
+
+   | heights | n | raw | filtered |
+   |---|--:|--:|--:|
+   | survey, every 5 m | 1,035 | 1.29 | 1.09 |
+   | survey, σ = 10 m | 1,035 | 1.11 | 1.07 |
+   | survey, σ = 30 m | 1,035 | 0.94 | 1.04 |
+   | survey, every 30 m | 1,035 | 1.11 | 1.08 |
+   | FABDEM, every 5 m | 1,825 | 1.84 | 1.08 |
+   | FABDEM, every 30 m | 1,825 | 1.54 | 1.07 |
+
+   By hilliness (thirds of the barometer's own filtered ascent per km; the last
+   column is what FABDEM adds to raw ascent):
+
+   | third | ascent, m/km | survey every 5 m | FABDEM every 30 m | FABDEM adds, m/km |
+   |---|--:|--:|--:|--:|
+   | flattest | 2.5 | 1.38 → 1.07 | 2.28 → 1.07 | 7.8 |
+   | middle | 6.1 | 1.23 → 1.09 | 1.62 → 1.08 | 6.1 |
+   | hilliest | 11.7 | 1.22 → 1.10 | 1.33 → 1.06 | 5.3 |
+
+2. **Regions differ more than elevation sources.** Under `pace`, FABDEM every 30 m
+   reads 9.19 for the São Paulo riders (n = 179) and 5.56 for the European ones
+   (100); the barometer reads 8.25 and 5.70.
+3. **The survey comes out closer than the barometer** under `ride` (99 of 160 rides
+   at 5 m, p = 0.0033). A reading, not a finding: these are São Paulo rides, whose own ε
+   is lower than the pooled one (Entry 60), so the law under-predicts them
+   (−1.53) and the survey's extra ascent hides part of it.
+4. **Steps in the survey mark bad rides.** 121 rides cross a step of more than 10 m
+   in 5 m: median error 5.33 with a 95th percentile of 42.6, against 2.48 and 11.6 on
+   the other 914. The barometer is also worse on them (4.63 against 2.71), so it
+   is not all the map.
+5. **Where F3 puts the energy.** In the median ride, air 50.9%, rolling 33.1%, net
+   height 15.7% (n = 2,037); s* = α/β is 0.0235, so a metre of ascent costs
+   42.6 m of flat road. 71.8% of the 305 held-out rides fall within 5% and 89.8% within 10%.
+
+### What this does not cover
+
+A line drawn on a road network, which adds position error the recorded tracks do not
+have; bridges and tunnels, left as the maps show them; wind; a rider with no power
+history. The grid was scored on ridden paths only. A search prefers paths on which
+the cost errs low, so accuracy here does not show that competing routes are ranked
+correctly.
+
+### Conduct
+
+- **Corrected after the first run** (commit `fc5c90e`, listed in the docstring): the
+  loss population above; β taken from the mass and a kJ/J slip, both caught by the
+  rebuild gate; one ride with no recorded ascent left out of the ascent ratios;
+  B1's candidates limited to the configurations Entry 73 ran. The held-out rows had
+  been seen by then. B1's selection is the same in every completed run.
+- **Added later, unregistered and descriptive**: A3 after the first run; A4, A5, B3
+  and check C while the papers were being drafted; B4 for this entry.
+- The held-out half is not fresh. It is the seed-48 half that Entries 52, 76 and 77
+  scored, and this script has been run several times. The selections use training
+  rides only.
+- eF4L's noise rate c is the median over all rides of the region's other riders,
+  held-out ones included. It is geometry and reads no energy.
+- The interval seed is 57.
+- No gate was added to `bootstrap_ci.py`, which was not re-run. No published CSV and
+  no existing paper was changed. `check_numbers.py`, beside the three papers,
+  rebuilds their numbers from the CSVs.
+- **Found on the way, left for the maintainer.** Paper 1's Table 2 prints fold SEs of
+  0.00181 (F2), 0.00178 (F3) and 0.00224 (F4) where `e52_split.csv` holds 0.00186,
+  0.00180 and 0.00199; the F2 and F4 values were recomputed and match the CSV. No
+  selection changes. Paper 2 cites "Bielski et al. 2024" under the title of a
+  different paper, by Meadows, Jones and Reinke (2024).
+
+Instrument: [`gm27_checks.py`](../../src/harness/gm27_checks.py) (about 30 s, no
+flags).
 
 ---
 

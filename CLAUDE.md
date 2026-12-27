@@ -222,6 +222,17 @@ home of the *derivation* and the side-by-side comparison.
   signal vanishes at P0. The control HOLDS (−0.11 SE). Not covered: whether a
   graph can predict the count, stops on climbs and descents, routes other than
   the riders' own. Paper 3's H6 stays open and was not edited),
+  `gm27_checks.py` (Entry 78, registered before its first run: the two
+  measurements the Geomorphometry 2027 papers needed; ~30 s, pure arithmetic on
+  Entry 71's walk, Entry 73's grid paths and Entry 76's caches; numpy, seed 57,
+  aggregates only in `gm27_checks.csv`. A crosses the elevation source with the
+  planning inputs: the published F3 on FABDEM every 30 m under `pace` reads 7.89%
+  against 7.24 on the barometer. Its recalibration rule takes **ε = 0.360 on
+  FABDEM and the papers keep 0.294 — a recorded departure, not a null**. B picks
+  the grid on training rides: σ30, n = 32, eF4L, 3.68 / 3.94 held out; paper 3's
+  default (v2, n = 16) was not changed, and on the survey at n = 16 the median
+  prefers v2 while the loss prefers eF4L. The lattice constant κ_n = (1/π)Σtan(φ_i/2)
+  holds on the survey and fails on FABDEM),
   `bootstrap_ci.py` (**the gate script**; exits non-zero on failure). **Narrowed
   2026-07-31 to only what the papers still claim** — 22 sections became 7, and a
   full run is 4.5 min instead of 15. Surviving sections are keyed to
@@ -346,7 +357,11 @@ home of the *derivation* and the side-by-side comparison.
   IMRAD paper — EN only, no pt-BR mirror planned), `paper2-dem-deployment.md` (scaffold: letter — the
   law on planner/DEM profiles; consumes paper 1 only),
   `paper3-edge-cost.md` (scaffold: the edge-cost discretization paper;
-  cites paper 2's scale prescription), `wp1-route-energy.md` (working paper
+  cites paper 2's scale prescription), `geomorphometry-2027/` (three two-page conference papers, EN: derivation,
+  planning on elevation models, edge cost for a raster; one Markdown source each,
+  `build.py` makes the PDF and the Word file and fails if a PDF is not two pages,
+  `check_numbers.py` rebuilds their numbers from the CSVs — run both after any
+  re-baseline), `wp1-route-energy.md` (working paper
   WP-1, ≤ 10 pages, EN only: consolidates papers 1–3 after the external review —
   anchors route-grain claims on paper 1's held-out-selected bundle B1 and reports
   the deployed bundle BD and the hand recipe BR as labelled arms; labels every

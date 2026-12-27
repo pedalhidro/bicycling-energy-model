@@ -68,7 +68,8 @@ CORRECTIONS AFTER THE FIRST RUN (the rules above are unchanged)
     then decided the FABDEM row (loss SE 0.0127 against 0.003) and the rule took
     L2. The registered loss is the program's, which excludes, once and for every
     candidate, a ride some candidate can push to zero energy. That exclusion was
-    missing and is now applied. The held-out rows had been seen by then.
+    missing and is now applied (7 of 1,551 training rides leave). The held-out
+    rows had been seen by then.
   - B1's candidates are the configurations Entry 73 ran (igc30 has n = 8 only).
   - kappa_n has a closed form, (1/pi) * sum tan(phi_i / 2) over the angles phi_i
     between neighbouring moves; the numerical mean agreed to 1e-9 and was dropped.
@@ -80,6 +81,10 @@ CORRECTIONS AFTER THE FIRST RUN (the rules above are unchanged)
     against barometer by region, and the shares of rides within 10 and 15%); B3
     (all seven edge costs at three direction counts); check C (piece 1: where F3
     puts the energy, the grade s*, shares of held-out rides within 5 and 10%).
+  - B4, added for the journal entry, descriptive: v2 against ef4L on ALL rides,
+    by the median and by the fitting loss, because the two disagree.
+
+Journal: Entry 78.
 
 Run:    python3 src/harness/gm27_checks.py        (about 30 s)
 Output: data/results/gm27_checks.csv (key, value) + the console tables.
@@ -468,6 +473,14 @@ def check_b(train_ids: set, test_ids: set, base: dict) -> None:
                 [base[r["ride"]] for r in ref], "held out: F3 on the ride's barometer")
 
         sm = "igc5s30" if name == "survey" else "fab30s30"
+        for m in (8, 16, 32):                      # B4: the criterion matters, not only the cost
+            for c in ("v2", "ef4L"):
+                v = col(pop, (sm, m, c))
+                l, se = loss(v)
+                put(f"B4.{name}.{m}.{c}", f"{len(v)};{med_of([abs(x) for x in v])};{med_of(v)};{l};{se}")
+                print(f"    B4 all rides, {sm}, n = {m}, {c:<4}: n={len(v)} "
+                      f"{to_fixed(med_of([abs(x) for x in v]), 2)} ({to_fixed(med_of(v), 2)})  "
+                      f"loss {to_fixed(l, 5)} ± {to_fixed(se, 5)}")
         for m in (8, 16, 32):
             v = [med_of([abs(x) for x in col(te, (sm, m, c))]) for c in COSTS]
             put(f"B3.{name}.{m}", ";".join(map(str, v)))

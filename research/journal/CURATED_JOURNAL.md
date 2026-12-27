@@ -1397,6 +1397,46 @@ routes the riders did not choose.
 
 ---
 
+## Act XX — A planner with nothing but a map (Entry 78)
+
+*One day (2026-12-26). Three short conference papers were being written, and two
+of their sentences had no measurement behind them.*
+
+### Entry 78 — The rider costs more than the raster
+**Data:** no new ride and no new map. The Entry-71 walk over elevation models, the
+Entry-76 planning inputs and the Entry-73 grid paths, joined ride by ride.
+
+Entry 71 had asked what happens when the barometer is replaced by a map. Entry 76
+had asked what happens when the rider's day is replaced by the rider's habit.
+Somebody planning a route has lost both at once, and nobody had measured that.
+
+**The answer: about 8% of median error, and almost all of it is the rider.** On 279
+held-out rides, a plan built on the free global model FABDEM with the rider's usual
+constants and power misses by 7.89%. The same plan with the bicycle's own barometer
+misses by 7.24%. Had the day itself been known, the same map would miss by 3.65%. A better map would
+barely help.
+
+**The rule asked for a refit, and the papers declined it.** On FABDEM the registered
+rule adopts a larger refund, ε = 0.360 in place of 0.294. The held-out rides neither
+confirm nor deny it (closer on 148 of 277), and the value had swung from 0.235 to
+0.360 when a bug in the loss was fixed. The papers keep the published number. The
+journal records that as what it is: a departure from a rule, decided after the
+answer was visible.
+
+**A small constant for lattices.** A path that may only step in n directions is
+longer than the line it follows, by a factor with a closed form. On the 5 m survey the
+measured paths match it to within 0.005, as predicted; on the 30 m model they do not:
+there the paths come out shorter than the constant says. Dividing by it
+still helps on both.
+
+**A grid chosen fairly.** Picked on training rides and scored on others, both maps
+agree: smooth at 30 m, allow 32 directions, deduct the map's own noise. Error 3.68%
+on the survey and 3.94% on FABDEM. Paper 3's default is a different cost at 16
+directions, and on the survey the choice between them turns on whether one counts
+the typical ride or also the bad ones. That is left open, on purpose.
+
+---
+
 ## Recurring terms, once
 
 - **The champion / F3** — the corrected closed form (the paper's F1–F4
